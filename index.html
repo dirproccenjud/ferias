@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Escala de Férias 2026 — DRS (v37)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#f6f9fc; --card:#ffffff; --border:#e2e8f0;
+  --text:#1e293b; --muted:#64748b;
+  --accent:#1E3A8A; --accent-strong:#0f172a; --accent-light:#3b82f6;
+  --success:#16a34a; --warning:#f59e0b; --error:#dc2626;
+  --overlay: rgba(2,6,23,0.45);
+  --month-bg:#f1f5f9; --month-jan:#e0f2fe;
+}
+*{box-sizing:border-box;font-family:Inter,system-ui,Roboto,Arial}
+body{margin:0;background:var(--bg);color:var(--text);font-size:13px;line-height:1.4;}
+header{background:var(--accent);color:#fff;padding:14px 20px}
+header h1{margin:0;font-size:18px}
+.container{max-width:1180px;margin:16px auto;padding:0 16px}
+main{display:grid;grid-template-columns:1fr;gap:16px}
+
+/* Card base */
+.card{background:var(--card);border-radius:12px;padding:12px;box-shadow:0 6px 18px rgba(0,0,0,0.05)}
+h2{margin:0 0 8px 0;font-size:15px;color:var(--accent-strong)}
+h3{margin:0 0 6px 0;font-size:14px;color:var(--accent-strong)}
+label{display:block;margin-top:6px;font-weight:600;font-size:12px}
+input,select,textarea{border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:13px;width:100%}
+button{cursor:pointer;font-weight:700;border:none;border-radius:6px;padding:8px 12px;font-size:13px}
+.btn-primary{background:var(--accent-light);color:#fff}
+.btn-validate{background:var(--accent-strong);color:#fff}
+.btn-outline{background:#fff;border:1px solid var(--border)}
+.btn-danger{background:var(--error);color:#fff}
+.small{font-size:12px;color:var(--muted)}
+
+/* layout rules + summary */
+/* moved inputs closer to rules and made right panel a bit narrower */
+.split-2{display:grid;grid-template-columns:1.05fr 0.95fr; /* alinhamento proporcional corrigido */gap:8px;align-items:start}
+.rules-left{display:grid;gap:6px}
+/* inputs moved left: 26px checkbox, 1.6fr description, 0.8fr controls */
+.rule-item{display:grid;grid-template-columns:26px 1.5fr 0.8fr;gap:4px 8px;align-items:center;padding:6px 0 6px 4px;border-bottom:1px solid rgba(0,0,0,0.08)}
+.rule-item:last-child{border-bottom:0}
+.rule-desc{font-size:13px}
+.rule-note{font-size:12px;color:var(--muted);margin-top:4px}
+
+/* percent inputs smaller */
+.percent-input{width:60px;padding:6px;border:1px solid var(--border);border-radius:6px}
+
+/* months grid - background only inside month blocks */
+.month-summary{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.month{background:var(--month-bg);border:1px solid var(--border);border-radius:6px;padding:6px;text-align:center;min-height:56px;display:flex;flex-direction:column;justify-content:center;position:relative}
+.month strong{font-size:12px}
+.month span{font-size:11px;color:var(--muted);margin-top:4px}
+.bar{height:6px;border-radius:4px;margin-top:6px;width:100%}
+.month.jan{background:var(--month-jan)}
+.month.jan::before{content:"⚙️";position:absolute;top:6px;right:8px;font-size:12px}
+
+/* middle area */
+.middle-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:980px){
+  .middle-grid{grid-template-columns:1fr}
+  .split-2{grid-template-columns:1fr}
+  .month-summary{grid-template-columns:repeat(3,1fr)}
+}
+
+/* table */
+.table{width:100%;border-collapse:collapse;margin-top:6px}
+.table th,.table td{border-bottom:1px solid var(--border);padding:6px;text-align:left;font-size:13px}
+
+/* modal */
+.modal-overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:var(--overlay);z-index:9999}
+.modal{background:#fff;border-radius:12px;padding:18px;max-width:520px;width:92%;box-shadow:0 12px 40px rgba(2,6,23,0.4);transform:translateY(-10px);opacity:0;transition:all 220ms ease}
+.modal.show{transform:translateY(0);opacity:1}
+.modal .title{font-weight:700;margin-bottom:8px}
+.modal .msg{margin-top:8px;font-size:14px}
+.badge-success{background:#ecfdf5;color:var(--success);padding:10px;border-radius:8px}
+.badge-warn{background:#fff7ed;color:var(--warning);padding:10px;border-radius:8px}
+.badge-error{background:#fee2e2;color:var(--error);padding:10px;border-radius:8px}
+</style>
+</head>
+<body>
+<header>
+<h1>Sistema de Gestão de Escalas de Férias</h1>
+<div class="small">v37</div>
+</header>
+<div class="container">
+<main>
+<!-- CARD 1: Regras + Resumo Mensal -->
+<section class="card" id="cardRules">
+<h2>Regras 2026 (configuráveis)</h2>
+<div class="split-2">
+<!-- LADO ESQUERDO: regras -->
+<div class="rules-left">
+<div class="rule-item">
+<div><input id="ruleJanEnable" type="checkbox"/></div>
+<div>
+<div class="rule-desc"><strong>Aplicar regra de Janeiro</strong></div>
+<div class="rule-note">Início obrigatório: <strong>07/01/2026</strong> (fixo).</div>
+</div>
+<div style="display:flex;gap:8px;align-items:center;justify-content:flex-start">
+<div style="display:flex;flex-direction:column;align-items:flex-start">
+<label style="font-size:12px;margin-bottom:2px">Mín. (%)</label>
+<input class="percent-input" id="janMin" placeholder="40" type="number"/>
+</div>
+<div style="display:flex;flex-direction:column;align-items:flex-start">
+<label style="font-size:12px;margin-bottom:2px">Máx. (%)</label>
+<input class="percent-input" id="janMax" placeholder="50" type="number"/>
+</div>
+</div>
+</div>
+<div class="rule-item">
+<div><input id="ruleJulDecEnable" type="checkbox"/></div>
+<div>
+<div class="rule-desc"><strong>Aplicar regra de Julho e Dezembro</strong></div>
+<div class="rule-note">Obs: limite calculado individualmente para Julho e Dezembro (não somados).</div>
+</div>
+<div style="display:flex;flex-direction:column;align-items:flex-start">
+<label style="font-size:12px;margin-bottom:2px">Máx. por mês (%)</label>
+<input class="percent-input" id="juldecMax" placeholder="20" type="number"/>
+</div>
+</div>
+<div class="rule-item">
+<div><input id="ruleFracEnable" type="checkbox"/></div>
+<div>
+<div class="rule-desc"><strong>Aplicar regra de Fracionamento</strong></div>
+<div class="rule-note">Se o 1º período iniciar em janeiro/julho/dezembro, os demais só podem ocorrer no mesmo mês ou em meses fora desses.</div>
+</div>
+<div></div>
+</div>
+<div class="small" style="margin-top:6px">As configurações são salvas automaticamente.</div>
+</div>
+<!-- LADO DIREITO: Resumo de Ocupação Mensal -->
+<div>
+<h3>Resumo de Ocupação Mensal</h3>
+<div class="month-summary" id="monthSummary"></div>
+<div class="small" style="margin-top:6px">Percentual em relação ao total de servidores lançados (Janeiro) e ao total da equipe (demais meses). As cores indicam nível de ocupação.</div>
+</div>
+</div>
+</section>
+<!-- ÁREA CENTRAL: equipe + lançamentos e lista -->
+<div class="middle-grid">
+<!-- BLOCO EQUIPE + LANÇAMENTO -->
+<section class="card" id="cardTeamLaunch">
+<h2>Cadastro da Equipe e Lançamentos de Férias</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+<div>
+<label>Nome da equipe</label>
+<input id="teamName" placeholder="Ex: Núcleo DRS 1"/>
+<label>Total de servidores</label>
+<input id="teamSize" type="number" value="10"/>
+<div style="margin-top:8px">
+<button class="btn-primary" id="createTeamBtn">Salvar equipe</button>
+</div>
+<div class="small" id="teamInfo" style="margin-top:6px"></div>
+<div id="progressInfo" style="margin-top:4px;font-size:13px"></div>
+</div>
+<div>
+<label>Servidor</label>
+<input id="personName" placeholder="Nome completo"/>
+<label>Tipo</label>
+<select id="vacType">
+<option value="30">Integral — 30 dias</option>
+<option value="15+15">Fracionada — 2 x 15 dias</option>
+<option value="10+10+10">Fracionada — 3 x 10 dias</option>
+<option value="20+10">Fracionada — 20 + 10 dias</option>
+<option value="free">Fracionado X + Y — livre (mín. 10 dias cada; total 30)</option>
+</select>
+<!-- RESTO: inputs dinâmicos (start or start+end) -->
+<div id="periodInputs" style="margin-top:8px"></div>
+<div style="margin-top:8px;display:flex;gap:8px">
+<button class="btn-primary" id="addPersonBtn">Adicionar</button>
+<button class="btn-outline" id="clearPersonBtn">Limpar</button>
+</div>
+<div class="small" id="formMsg" style="margin-top:6px"></div>
+</div>
+</div>
+</section>
+<!-- BLOCO SERVIDORES CADASTRADOS -->
+<section class="card" id="cardMembers">
+<h2>Servidores e Períodos Lançados</h2>
+<table class="table" id="membersTable">
+<thead><tr><th>Nome</th><th>Tipo</th><th>Períodos</th><th></th></tr></thead>
+<tbody id="membersBody"><tr><td class="small" colspan="4">Nenhum lançamento</td></tr></tbody>
+</table>
+<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+<button class="btn-validate" id="validateBtn">Validar Regras</button>
+<button class="btn-danger" id="clearAllBtn">Limpar tudo</button>
+<button class="btn-outline" id="exportBtn">Exportar Excel</button>
+</div>
+<div id="alertsArea" style="margin-top:10px"></div>
+</section>
+</div>
+</main>
+</div>
+<!-- MODAL -->
+<div aria-hidden="true" class="modal-overlay" id="modalOverlay">
+<div aria-labelledby="modalTitle" aria-modal="true" class="modal" id="modalBox" role="dialog">
+<div class="title" id="modalTitle"></div>
+<div class="msg" id="modalContent"></div>
+<div class="actions" style="margin-top:12px;text-align:right">
+<button class="btn-outline" id="modalCloseBtn">Fechar</button>
+</div>
+</div>
+</div>
+<!-- SheetJS -->
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<script>
+/* ===== v37 script: ajustes visuais e validação de janeiro baseada em % de servidores com férias lançadas ===== */
+
+const $ = id => document.getElementById(id);
+const DATA_KEY = 'drs_ferias_2026';
+const RULES_KEY = 'drs_ferias_2026_rules';
+const JAN_ONLY = '2026-01-07';
+const JAN_ONLY_BR = '07/01/2026';
+const HOLIDAYS_2026 = ["2026-01-01","2026-02-16","2026-02-17","2026-02-18","2026-04-03","2026-04-21","2026-05-01","2026-06-04","2026-09-07","2026-10-12","2026-11-02","2026-11-15","2026-12-25"];
+
+let state = { team: null, members: [] };
+
+/* format helper */
+function formatBR(iso){
+  if(!iso) return '';
+  try{
+    const dt = new Date(iso + 'T00:00:00');
+    return `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}/${dt.getFullYear()}`;
+  }catch(e){ return iso; }
+}
+function isWeekendOrHoliday(iso){
+  if(!iso) return true;
+  if(HOLIDAYS_2026.includes(iso)) return true;
+  const d = new Date(iso + 'T00:00:00'); const wd = d.getDay();
+  return wd === 0 || wd === 6;
+}
+function hasOverlap(periods){
+  if(!periods || periods.length < 2) return false;
+  const s = periods.slice().sort((a,b)=> new Date(a.start) - new Date(b.start));
+  for(let i=0;i<s.length-1;i++){
+    const e = new Date(s[i].end + 'T00:00:00');
+    const n = new Date(s[i+1].start + 'T00:00:00');
+    if(n <= e) return true;
+  }
+  return false;
+}
+
+/* rules persistence */
+function defaultRules(){ return { janEnabled:true, janMin:'40', janMax:'50', juldecEnabled:true, juldecMax:'20', fracEnabled:true }; }
+function loadRules(){ try{ const s=localStorage.getItem(RULES_KEY); if(s) return JSON.parse(s);}catch(e){} return defaultRules(); }
+function saveRules(r){ try{ localStorage.setItem(RULES_KEY, JSON.stringify(r)); }catch(e){} }
+
+/* data persistence */
+function loadData(){ try{ const s=localStorage.getItem(DATA_KEY); if(s) state = JSON.parse(s);}catch(e){} }
+function saveData(){ try{ localStorage.setItem(DATA_KEY, JSON.stringify(state)); render(); }catch(e){} }
+
+/* renderers */
+function render(){
+  renderMembersTable();
+  renderMonths();
+  renderTeamInfo();
+  updateProgress();
+}
+function renderMembersTable(){
+  const tb = $('membersBody'); tb.innerHTML = '';
+  if(!state.members.length){ tb.innerHTML = '<tr><td colspan="4" class="small">Nenhum lançamento</td></tr>'; return; }
+  state.members.forEach((m,i)=>{
+    const per = m.periods.map(p=> `${formatBR(p.start)} → ${formatBR(p.end)} (${p.len}d)`).join('<br>');
+    tb.innerHTML += `<tr><td>${m.name}</td><td>${m.type}</td><td>${per}</td><td><button class="btn-outline" onclick="removeMember(${i})">Remover</button></td></tr>`;
+  });
+}
+function renderTeamInfo(){ $('teamInfo').innerText = state.team ? `Equipe ${state.team.name} — ${state.team.size} servidores` : ''; }
+function updateProgress(){
+  const info = $('progressInfo'); if(!info) return;
+  if(!state.team){ info.innerHTML = ''; return; }
+  const total = state.team.size; const launched = state.members.length; const rem = Math.max(total-launched,0);
+  if(rem === 0) info.innerHTML = `<span style="color:var(--success);font-weight:600">Escala completa (${launched}/${total})</span>`;
+  else info.innerHTML = `<span style="color:var(--warning);font-weight:600">Lançados: ${launched}/${total} — Faltam ${rem}</span>`;
+}
+
+/* months summary */
+
+function renderMonths(){
+  const div = $('monthSummary'); div.innerHTML = '';
+  const months = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const monthData = Array(12).fill().map(()=>({ servidores:new Set(), dias:0 }));
+
+  // contabiliza dias e servidores
+  state.members.forEach(m => m.periods.forEach(p => {
+    const s = new Date(p.start + 'T00:00:00');
+    const e = new Date(p.end + 'T00:00:00');
+    for (let d = new Date(s); d <= e; d.setDate(d.getDate()+1)) {
+      const mm = d.getMonth();
+      monthData[mm].dias++;
+      monthData[mm].servidores.add(m.name);
+    }
+  }));
+
+  const totalAno = monthData.reduce((acc,m)=>acc+m.dias,0) || 1;
+  const launched = state.members.length || 1; // total de servidores com férias lançadas
+  const teamSize = state.team?.size || 1;
+
+  monthData.forEach((mdata, i) => {
+    const servidoresCount = mdata.servidores.size;
+    const dias = mdata.dias;
+    const eqServ = dias / 30;
+    const percDias = (dias / totalAno) * 100;
+
+    const color = percDias > 60 ? 'var(--error)' : percDias > 40 ? 'var(--warning)' : 'var(--success)';
+
+    const divMonth = document.createElement('div');
+    divMonth.className = 'month' + (i===0 ? ' jan' : '');
+    // Para janeiro: exibimos também o percentual em relação a servidores lançados
+    const janPercentText = i===0 ? ` (${((servidoresCount/Math.max(launched,1))*100).toFixed(1)}%)` : '';
+    divMonth.innerHTML = `
+      <strong>${months[i]}</strong>
+      <div style='font-size:11px;margin-top:2px'>${servidoresCount} servidores${janPercentText}</div>
+      <div style='font-size:11px;color:var(--muted)'>${dias} dias • ${eqServ.toFixed(1)} eq • ${percDias.toFixed(1)}%</div>
+      <div class='bar' style='background:${color};width:${Math.min(percDias,100)}%'></div>
+    `;
+    div.appendChild(divMonth);
+  });
+}
+
+
+/* remove */
+function removeMember(i){ if(!confirm('Remover este lançamento?')) return; state.members.splice(i,1); saveData(); }
+
+/* build period inputs */
+function buildPeriodInputs(){
+  const type = $('vacType').value;
+  const box = $('periodInputs'); box.innerHTML = '';
+  if(type === '30'){
+    box.innerHTML = `<label>Início</label><input type="date" class="pstart" id="p0">`;
+    return;
+  }
+  if(type === '15+15' || type === '20+10'){
+    box.innerHTML = `<label>Início 1</label><input type="date" class="pstart" id="p0"><label>Início 2</label><input type="date" class="pstart" id="p1">`;
+    return;
+  }
+  if(type === '10+10+10'){
+    box.innerHTML = `<label>Início 1</label><input type="date" class="pstart" id="p0"><label>Início 2</label><input type="date" class="pstart" id="p1"><label>Início 3</label><input type="date" class="pstart" id="p2">`;
+    return;
+  }
+  if(type === 'free'){
+    // FRACIONADO X + Y — supervisor provides start and end for both periods
+    box.innerHTML = `
+      <label>Período 1 — Início</label><input type="date" class="pstart" id="p0">
+      <label>Período 1 — Término</label><input type="date" class="pend" id="e0">
+      <label>Período 2 — Início</label><input type="date" class="pstart" id="p1">
+      <label>Período 2 — Término</label><input type="date" class="pend" id="e1">
+      <div class="small" style="margin-top:6px">Cada período deve ter no mínimo 10 dias e a soma deve ser 30 dias (ex.: 10+20, 12+18, 15+15).</div>
+    `;
+    return;
+  }
+}
+
+/* add person with validations */
+function addPerson(){
+  const name = $('personName').value.trim(); if(!name) return alert('Nome obrigatório.');
+  if(!state.team) return alert('Crie a equipe primeiro.');
+  const type = $('vacType').value;
+
+  const rules = loadRules();
+
+  const periods = [];
+
+  if(type === 'free'){
+    // collect start/end pairs
+    const s1 = $('p0').value; const e1 = $('e0').value; const s2 = $('p1').value; const e2 = $('e1').value;
+    if(!s1 || !e1 || !s2 || !e2) return alert('Preencha início e término de ambos os períodos.');
+    // check order
+    if(new Date(s1 + 'T00:00:00') > new Date(e1 + 'T00:00:00')) return alert('Período 1: início posterior ao término.');
+    if(new Date(s2 + 'T00:00:00') > new Date(e2 + 'T00:00:00')) return alert('Período 2: início posterior ao término.');
+    // check weekend/holiday for start dates and end dates
+    if(isWeekendOrHoliday(s1)) return alert('Início do Período 1 não pode ser em fim de semana/feriado.');
+    if(isWeekendOrHoliday(s2)) return alert('Início do Período 2 não pode ser em fim de semana/feriado.');
+    // compute lengths (inclusive)
+    const sd1 = new Date(s1 + 'T00:00:00'); const ed1 = new Date(e1 + 'T00:00:00');
+    const len1 = Math.round((ed1 - sd1)/(24*3600*1000)) + 1;
+    const sd2 = new Date(s2 + 'T00:00:00'); const ed2 = new Date(e2 + 'T00:00:00');
+    const len2 = Math.round((ed2 - sd2)/(24*3600*1000)) + 1;
+    if(len1 < 10) return alert('Período 1 deve ter no mínimo 10 dias.');
+    if(len2 < 10) return alert('Período 2 deve ter no mínimo 10 dias.');
+    if(len1 + len2 !== 30) return alert('A soma dos períodos deve totalizar 30 dias.');
+    // Verificação de início fixo em janeiro (07/01/2026)
+    if(new Date(s1 + 'T00:00:00').getMonth() === 0 && s1 !== JAN_ONLY)
+        return alert('Em janeiro, o 1º período deve iniciar em 07/01/2026.');
+    periods.push({ start: s1, end: e1, len: len1 });
+    periods.push({ start: s2, end: e2, len: len2 });
+  } else {
+    // existing types: only provide starts, compute lengths
+    const inputs = Array.from(document.querySelectorAll('.pstart'));
+    const starts = inputs.map(x=>x.value).filter(Boolean);
+    if(starts.length === 0) return alert('Preencha ao menos uma data de início.');
+
+    for(let i=0;i<starts.length;i++){
+      const s = starts[i];
+      if(isWeekendOrHoliday(s)) return alert('Data inicial inválida: não pode ser fim de semana ou feriado.');
+      const sMonth = new Date(s + 'T00:00:00').getMonth();
+      if(sMonth === 0 && s !== JAN_ONLY) return alert(`Em janeiro, as férias só podem iniciar em ${JAN_ONLY_BR}.`);
+      let len;
+      if(type === '30') len = 30;
+      else if(type === '15+15') len = 15;
+      else if(type === '10+10+10') len = 10;
+      else if(type === '20+10') len = (periods.length === 0) ? 20 : 10;
+      const sd = new Date(s + 'T00:00:00'); const ed = new Date(sd); ed.setDate(ed.getDate() + len - 1);
+      periods.push({ start: s, end: ed.toISOString().slice(0,10), len });
+    }
+  }
+
+  if(hasOverlap(periods)) return alert('Períodos do mesmo servidor não podem se sobrepor.');
+
+  // fracionamento rule (applies to any fracionado types including free)
+  if((type !== '30') && rules.fracEnabled){
+    const firstMonth = new Date(periods[0].start + 'T00:00:00').getMonth();
+    for(let j=1;j<periods.length;j++){
+      const mth = new Date(periods[j].start + 'T00:00:00').getMonth();
+      if([0,6,11].includes(firstMonth)){
+        if([0,6,11].includes(mth) && mth !== firstMonth){
+          return alert('Fracionamento inválido: se o 1º período for em janeiro, julho ou dezembro, os demais só podem ser no mesmo mês ou fora desses meses.');
+        }
+      } else {
+        if([0,6,11].includes(mth)){
+          return alert('Fracionamento inválido: 2º e 3º períodos não podem iniciar em janeiro, julho ou dezembro.');
+        }
+      }
+    }
+  }
+
+  // cross check with existing periods for this server
+  const existing = state.members.find(m => m.name.toLowerCase() === name.toLowerCase());
+  if(existing){
+    for(let oldP of existing.periods){
+      for(let newP of periods){
+        if(hasOverlap([oldP,newP])) return alert('As novas férias se sobrepõem a períodos já lançados desse servidor.');
+        const oldM = new Date(oldP.start + 'T00:00:00').getMonth();
+        const newM = new Date(newP.start + 'T00:00:00').getMonth();
+        if(rules.fracEnabled){
+          if([0,6,11].includes(oldM) && [0,6,11].includes(newM) && oldM !== newM){
+            return alert('Fracionamento inválido: servidor já possui férias em mês escolar diferente (jan/jul/dez).');
+          }
+        }
+      }
+    }
+  }
+
+  if(existing) existing.periods.push(...periods);
+  else state.members.push({ name, type: (type==='free'? 'Fracionado (X+Y livre)' : type), periods });
+
+  $('personName').value = '';
+  buildPeriodInputs();
+  saveData();
+}
+
+/* compute validation */
+function computeValidation(){
+  const rules = loadRules();
+  const result = { level: 'ok', messages: [] };
+
+  if(!state.team){
+    result.level = 'error'; result.messages.push('Equipe não definida.');
+    return result;
+  }
+
+  const launched = state.members.length;
+  if(launched < state.team.size){
+    result.level = 'error'; result.messages.push(`Faltam lançamentos: ${state.team.size - launched} servidor(es). Conclua todos os lançamentos antes de validar a escala.`);
+    return result;
+  }
+
+  // build month counts (dias and servidores)
+  const monthData = Array(12).fill().map(()=>({ servidores:new Set(), dias:0 }));
+  state.members.forEach(m => m.periods.forEach(p => {
+    const s = new Date(p.start + 'T00:00:00');
+    const e = new Date(p.end + 'T00:00:00');
+    for (let d = new Date(s); d <= e; d.setDate(d.getDate()+1)) {
+      const mm = d.getMonth();
+      monthData[mm].dias++;
+      monthData[mm].servidores.add(m.name);
+    }
+  }));
+
+  // January validation: denominator is total servidores with férias lançadas (launched)
+  if(rules.janEnabled){
+    const janServ = monthData[0].servidores.size;
+    const janPct = Math.round((janServ / Math.max(launched,1)) * 100);
+    const min = parseFloat(rules.janMin), max = parseFloat(rules.janMax);
+    if(!isNaN(min) && janPct < min){ result.level = (result.level==='error')? 'error' : 'warn'; result.messages.push(`Janeiro: apenas ${janPct}% dos servidores lançados têm período em Janeiro (mín. ${rules.janMin}%).`); }
+    if(!isNaN(max) && janPct > max){ result.level = 'error'; result.messages.push(`Janeiro: ${janPct}% dos servidores lançados têm período em Janeiro (máx. ${rules.janMax}%).`); }
+  }
+
+  // July/December: use same metric as month tiles — percent of year-days (dias / totalAno)
+  if(rules.juldecEnabled){
+    const totalAno = monthData.reduce((acc,m)=>acc+m.dias,0) || 1;
+    const julDias = monthData[6].dias;
+    const decDias = monthData[11].dias;
+    const julPct = Math.round((julDias / totalAno) * 100);
+    const decPct = Math.round((decDias / totalAno) * 100);
+    const max = parseFloat(rules.juldecMax);
+    if(!isNaN(max) && julPct > max) result.messages.push(`Julho: ${julPct}% em férias (máx. ${rules.juldecMax}%).`);
+    if(!isNaN(max) && decPct > max) result.messages.push(`Dezembro: ${decPct}% em férias (máx. ${rules.juldecMax}%).`);
+    if(result.messages.length) result.level = 'error';
+  }
+
+  if(result.messages.length === 0){ result.level = 'ok'; result.messages.push('Nenhuma violação detectada. Escala conforme as regras.'); }
+  return result;
+}
+
+/* modal */
+function showModal(level, messages){
+  const overlay = $('modalOverlay'); const box = $('modalBox'); const title = $('modalTitle'); const content = $('modalContent');
+  overlay.style.display = 'flex'; overlay.setAttribute('aria-hidden','false'); box.classList.add('show');
+  if(level === 'ok') title.innerHTML = `<div class="badge-success">✓ Validação OK</div>`;
+  else if(level === 'warn') title.innerHTML = `<div class="badge-warn">⚠️ Avisos</div>`;
+  else title.innerHTML = `<div class="badge-error">✖ Violações</div>`;
+  content.innerHTML = messages.map(m=>`<div style="margin-bottom:6px">${m}</div>`).join('');
+  setTimeout(()=> $('modalCloseBtn').focus(), 220);
+}
+function hideModal(){ const overlay = $('modalOverlay'); const box = $('modalBox'); box.classList.remove('show'); setTimeout(()=>{ overlay.style.display = 'none'; overlay.setAttribute('aria-hidden','true'); }, 220); }
+
+/* export */
+function exportToExcel(){
+  if(!state.members.length){ alert('Nenhum servidor para exportar.'); return; }
+  const rows = state.members.map(m => ({ Nome: m.name, Tipo: m.type, Periodos: m.periods.map(p=> `${formatBR(p.start)} → ${formatBR(p.end)} (${p.len}d)`).join('; ') }));
+  const ws = XLSX.utils.json_to_sheet(rows); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Escala');
+  XLSX.writeFile(wb, 'escala_ferias_DRS_2026_v37.xlsx');
+}
+
+/* populate rules UI */
+function populateRuleUI(){
+  const r = loadRules();
+  $('ruleJanEnable').checked = !!r.janEnabled;
+  $('janMin').value = r.janMin;
+  $('janMax').value = r.janMax;
+  $('ruleJulDecEnable').checked = !!r.juldecEnabled;
+  $('juldecMax').value = r.juldecMax;
+  $('ruleFracEnable').checked = !!r.fracEnabled;
+
+  ['ruleJanEnable','janMin','janMax','ruleJulDecEnable','juldecMax','ruleFracEnable'].forEach(id=>{
+    const el = $(id); if(!el) return;
+    el.addEventListener('change', ()=>{
+      const newR = {
+        janEnabled: !!$('ruleJanEnable').checked,
+        janMin: $('janMin').value,
+        janMax: $('janMax').value,
+        juldecEnabled: !!$('ruleJulDecEnable').checked,
+        juldecMax: $('juldecMax').value,
+        fracEnabled: !!$('ruleFracEnable').checked
+      };
+      saveRules(newR);
+    });
+  });
+}
+
+/* init */
+document.addEventListener('DOMContentLoaded', ()=>{
+  loadData();
+  populateRuleUI();
+  buildPeriodInputs();
+  render();
+
+  $('vacType').addEventListener('change', buildPeriodInputs);
+
+  $('createTeamBtn').addEventListener('click', ()=>{
+    const name = $('teamName').value.trim(); const size = parseInt($('teamSize').value);
+    if(!name || !size){ alert('Preencha o nome e o total de servidores.'); return; }
+    state.team = { name, size }; saveData(); updateProgress();
+  });
+
+  $('addPersonBtn').addEventListener('click', addPerson);
+  $('clearPersonBtn').addEventListener('click', ()=>{ $('personName').value=''; buildPeriodInputs(); });
+
+  $('validateBtn').addEventListener('click', ()=>{
+    const res = computeValidation();
+    if(res.level === 'ok') showModal('ok', res.messages);
+    else if(res.level === 'warn') showModal('warn', res.messages);
+    else showModal('error', res.messages);
+  });
+
+  $('modalCloseBtn').addEventListener('click', hideModal);
+  $('modalOverlay').addEventListener('click', (e)=>{ if(e.target === $('modalOverlay')) hideModal(); });
+
+  $('clearAllBtn').addEventListener('click', ()=>{ if(confirm('Apagar tudo?')){ state = { team:null, members:[] }; saveData(); } });
+  $('exportBtn').addEventListener('click', exportToExcel);
+});
+
+/* loadRules helper (kept for compatibility) */
+function loadRules(){ try{ const s = localStorage.getItem(RULES_KEY); if(s) return JSON.parse(s);}catch(e){} return defaultRules(); }
+</script>
+</body>
+</html>
