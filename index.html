@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1" name="viewport"/>
-<title>Escala de Férias 2026 — DRS (v37)</title>
+<title>Sistema de Gestão de Escalas de Férias</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
 <style>
 :root{
@@ -83,7 +83,7 @@ button{cursor:pointer;font-weight:700;border:none;border-radius:6px;padding:8px 
 <body>
 <header>
 <h1>Sistema de Gestão de Escalas de Férias</h1>
-<div class="small">v37</div>
+<div class="small">v4</div>
 </header>
 <div class="container">
 <main>
@@ -205,16 +205,43 @@ button{cursor:pointer;font-weight:700;border:none;border-radius:6px;padding:8px 
 </div>
 </div>
 <!-- SheetJS -->
-<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js">
+document.addEventListener('DOMContentLoaded', () => {
+  const regraJaneiro = document.getElementById('chkJaneiro');
+  const regraDia07 = document.getElementById('chkJaneiroDia07');
+  if (regraJaneiro && regraDia07) {
+    regraJaneiro.addEventListener('change', () => {
+      regraDia07.disabled = !regraJaneiro.checked;
+      if (!regraJaneiro.checked) regraDia07.checked = false;
+    });
+  }
+});
+
+</script>
 <script>
-/* ===== v37 script: ajustes visuais e validação de janeiro baseada em % de servidores com férias lançadas ===== */
+/* ===== v4 script: ajustes visuais e validação de janeiro baseada em % de servidores com férias lançadas ===== */
 
 const $ = id => document.getElementById(id);
 const DATA_KEY = 'drs_ferias_2026';
 const RULES_KEY = 'drs_ferias_2026_rules';
 const JAN_ONLY = '2026-01-07';
 const JAN_ONLY_BR = '07/01/2026';
-const HOLIDAYS_2026 = ["2026-01-01","2026-02-16","2026-02-17","2026-02-18","2026-04-03","2026-04-21","2026-05-01","2026-06-04","2026-09-07","2026-10-12","2026-11-02","2026-11-15","2026-12-25"];
+
+const HOLIDAYS_2026 = [
+  "2026-01-01","2026-01-02","2026-01-03","2026-01-04","2026-01-05","2026-01-06",
+  "2026-02-16","2026-02-17","2026-02-18",
+  "2026-03-06",
+  "2026-04-02","2026-04-03","2026-04-05","2026-04-21",
+  "2026-05-01",
+  "2026-06-22","2026-06-23","2026-06-24","2026-06-25","2026-06-26","2026-06-27","2026-06-28","2026-06-29","2026-06-30",
+  "2026-08-10",
+  "2026-09-07",
+  "2026-10-12","2026-10-30",
+  "2026-11-02","2026-11-15","2026-11-20",
+  "2026-12-08","2026-12-20","2026-12-21","2026-12-22","2026-12-23","2026-12-24",
+  "2026-12-25","2026-12-26","2026-12-27","2026-12-28","2026-12-29","2026-12-30","2026-12-31"
+];
+
 
 let state = { team: null, members: [] };
 
@@ -382,8 +409,13 @@ function addPerson(){
     if(len2 < 10) return alert('Período 2 deve ter no mínimo 10 dias.');
     if(len1 + len2 !== 30) return alert('A soma dos períodos deve totalizar 30 dias.');
     // Verificação de início fixo em janeiro (07/01/2026)
-    if(new Date(s1 + 'T00:00:00').getMonth() === 0 && s1 !== JAN_ONLY)
-        return alert('Em janeiro, o 1º período deve iniciar em 07/01/2026.');
+const JAN_ONLY = '2026-01-07';
+if (new Date(s1 + 'T00:00:00').getMonth() === 0 && rules.janEnabled && s1 !== JAN_ONLY)
+    return alert('Em janeiro, o 1º período deve iniciar em 07/01/2026.');
+// Nova verificação: impedir múltiplos inícios em jan/jul/dez por servidor
+const mesesCriticos = [0, 6, 11];
+const iniciosCriticos = periods.filter(p => mesesCriticos.includes(new Date(p.start + 'T00:00:00').getMonth())).length;
+if (iniciosCriticos > 1) return alert('O servidor não pode ter mais de um período iniciando em janeiro, julho ou dezembro.');
     periods.push({ start: s1, end: e1, len: len1 });
     periods.push({ start: s2, end: e2, len: len2 });
   } else {
@@ -394,9 +426,9 @@ function addPerson(){
 
     for(let i=0;i<starts.length;i++){
       const s = starts[i];
-      if(isWeekendOrHoliday(s)) return alert('Data inicial inválida: não pode ser fim de semana ou feriado.');
+      if(isWeekendOrHoliday(s)) return alert('Data inicial inválida: não pode ser fim de semana, recesso ou feriado.');
       const sMonth = new Date(s + 'T00:00:00').getMonth();
-      if(sMonth === 0 && s !== JAN_ONLY) return alert(`Em janeiro, as férias só podem iniciar em ${JAN_ONLY_BR}.`);
+      if(sMonth === 0 && rules.janEnabled && s !== JAN_ONLY) return alert(`Em janeiro, as férias só podem iniciar em ${JAN_ONLY_BR}.`);
       let len;
       if(type === '30') len = 30;
       else if(type === '15+15') len = 15;
@@ -409,19 +441,24 @@ function addPerson(){
 
   if(hasOverlap(periods)) return alert('Períodos do mesmo servidor não podem se sobrepor.');
 
-  // fracionamento rule (applies to any fracionado types including free)
-  if((type !== '30') && rules.fracEnabled){
-    const firstMonth = new Date(periods[0].start + 'T00:00:00').getMonth();
-    for(let j=1;j<periods.length;j++){
-      const mth = new Date(periods[j].start + 'T00:00:00').getMonth();
-      if([0,6,11].includes(firstMonth)){
-        if([0,6,11].includes(mth) && mth !== firstMonth){
-          return alert('Fracionamento inválido: se o 1º período for em janeiro, julho ou dezembro, os demais só podem ser no mesmo mês ou fora desses meses.');
-        }
-      } else {
-        if([0,6,11].includes(mth)){
-          return alert('Fracionamento inválido: 2º e 3º períodos não podem iniciar em janeiro, julho ou dezembro.');
-        }
+  // NOVA REGRA DE FRACIONAMENTO SIMPLIFICADA
+  if(rules.fracEnabled){
+    const mesesCriticos = [0, 6, 11]; // jan, jul, dez
+    const iniciosCriticosNovos = periods.filter(p =>
+      mesesCriticos.includes(new Date(p.start + 'T00:00:00').getMonth())
+    ).length;
+
+    if (iniciosCriticosNovos > 1) {
+      return alert('Um mesmo servidor não pode ter dois ou mais períodos iniciando em janeiro, julho ou dezembro.');
+    }
+
+    const existing = state.members.find(m => m.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      const iniciosCriticosExistentes = existing.periods.filter(p =>
+        mesesCriticos.includes(new Date(p.start + 'T00:00:00').getMonth())
+      ).length;
+      if (iniciosCriticosExistentes > 0 && iniciosCriticosNovos > 0) {
+        return alert('Um mesmo servidor não pode ter dois ou mais períodos iniciando em janeiro, julho ou dezembro (entre antigos e novos).');
       }
     }
   }
@@ -522,7 +559,7 @@ function exportToExcel(){
   if(!state.members.length){ alert('Nenhum servidor para exportar.'); return; }
   const rows = state.members.map(m => ({ Nome: m.name, Tipo: m.type, Periodos: m.periods.map(p=> `${formatBR(p.start)} → ${formatBR(p.end)} (${p.len}d)`).join('; ') }));
   const ws = XLSX.utils.json_to_sheet(rows); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Escala');
-  XLSX.writeFile(wb, 'escala_ferias_DRS_2026_v37.xlsx');
+  XLSX.writeFile(wb, 'escala_ferias_DRS_2026_v4.xlsx');
 }
 
 /* populate rules UI */
